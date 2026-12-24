@@ -1,8 +1,12 @@
 import { supabase as sb } from '../lib/supabase'
 const ok = (r) => { if (r.error) throw r.error; return r.data }
 // Fetched separately and joined here, so it works even if Supabase's relationship cache is stale
-export const listIssues = async () => {
-  const [i, c, p] = await Promise.all([sb.from('issues').select('*').order('created_at', { ascending: false }), sb.from('categories').select('*'), sb.from('profiles').select('id,name,email')])
+export const listIssues = async (userId) => {
+  let issueQuery = sb.from('issues').select('*').order('created_at', { ascending: false })
+  let profileQuery = sb.from('profiles').select('id,name,email')
+  if (userId) issueQuery = issueQuery.eq('user_id', userId)
+  if (userId) profileQuery = profileQuery.eq('id', userId)
+  const [i, c, p] = await Promise.all([issueQuery, sb.from('categories').select('*'), profileQuery])
   const cm = Object.fromEntries(ok(c).map((x) => [x.id, x])), pm = Object.fromEntries((p.data || []).map((x) => [x.id, x]))
   return ok(i).map((x) => ({ ...x, categories: cm[x.category_id] || null, profiles: pm[x.user_id] || null }))
 }

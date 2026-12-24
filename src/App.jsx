@@ -5,10 +5,11 @@ import Login from './pages/Login'
 import UserHome from './pages/UserHome'
 import AuthorityHome from './pages/AuthorityHome'
 import AdminHome from './pages/AdminHome'
+import LoadingState from './components/LoadingState'
 const LOGIN = { citizen: '/login/user', authority: '/login/authority', admin: '/admin-login' }
 function Guard({ role, children }) {
   const { ready, role: mine } = useAuth()
-  if (!ready) return <p className="p-6">Loading…</p>
+  if (!ready) return <LoadingState label="Checking your session…" />
   return mine === role ? children : <Navigate to={LOGIN[role]} replace />
 }
 export default function App() {

@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import LoadingButton from './LoadingButton'
+
 export const ST = ['new', 'assigned', 'progress', 'fixed']
 export const SL = { new: 'Reported', assigned: 'Assigned', progress: 'In progress', fixed: 'Fixed' }
 export const SE = { new: '🆕', assigned: '👷', progress: '🛠️', fixed: '✅' }
@@ -9,7 +12,12 @@ export function Stats({ list }) {
   return <div className="grid grid-cols-4 gap-2 mb-3">{d.map(([e, l, n, col], i) => <div key={l} className="card !p-2 !mb-0 text-center" style={{ borderTop: `4px solid ${col}`, animationDelay: `${i * 70}ms` }}><div className="text-lg">{e}</div><b className="block text-xl" style={{ color: col }}>{n}</b><span className="text-xs text-slate-500">{l}</span></div>)}</div>
 }
 export default function IssueCard({ x, i = 0, onUp, onStatus, onDel }) {
-  const c = x.categories || {}, n = ST.indexOf(x.status)
+  const c = x.categories || {}, n = ST.indexOf(x.status), [busy, setBusy] = useState(''), [actionError, setActionError] = useState('')
+  const run = async (action, key, ...args) => {
+    if (!action) return
+    setBusy(key); setActionError('')
+    try { await action(...args) } catch (e) { setActionError(e.message) } finally { setBusy('') }
+  }
   return (
     <div className="card" style={{ borderLeft: `5px solid ${COL[x.status]}`, animationDelay: `${Math.min(i, 8) * 60}ms` }}>
       <div className="flex gap-3">
@@ -21,12 +29,13 @@ export default function IssueCard({ x, i = 0, onUp, onStatus, onDel }) {
         </div>
       </div>
       {x.description && <p className="text-sm text-slate-600 mt-2">{x.description}</p>}
+      {actionError && <p role="alert" className="mt-2 text-sm font-semibold text-red-600">{actionError}</p>}
       <div className="flex gap-1 my-2">{ST.map((s, k) => <i key={k} className={`flex-1 h-2 rounded-full ${k <= n ? 'bar' : 'bg-slate-200'}`} style={k <= n ? { background: COL[x.status], animationDelay: `${k * 120}ms` } : undefined} />)}</div>
       <div className="flex flex-wrap items-center gap-2">
-        {onStatus && <select className="inp auto" value={x.status} onChange={(e) => onStatus(x.id, e.target.value)}>{ST.map((s) => <option key={s} value={s}>{SE[s]} {SL[s]}</option>)}</select>}
-        {onUp && <button key={x.upvotes} className="pill2 pop" onClick={() => onUp(x.id)}>👍 {x.upvotes}</button>}
+        {onStatus && <select className="inp auto" value={x.status} disabled={busy === 'status'} onChange={(e) => run(onStatus, 'status', x.id, e.target.value)}>{ST.map((s) => <option key={s} value={s}>{SE[s]} {SL[s]}</option>)}</select>}
+        {onUp && <LoadingButton key={x.upvotes} className="pill2 pop" loading={busy === 'upvote'} loadingText="Voting…" onClick={() => run(onUp, 'upvote', x.id)}>👍 {x.upvotes}</LoadingButton>}
         {x.lat && <a className="pill2 text-pri" target="_blank" rel="noreferrer" href={`https://maps.google.com/?q=${x.lat},${x.lng}`}>🗺️ Map</a>}
-        {onDel && <button className="pill2 danger" onClick={() => confirm('Delete this issue?') && onDel(x.id)}>🗑️ Delete</button>}
+        {onDel && <LoadingButton className="pill2 danger" loading={busy === 'delete'} loadingText="Deleting…" onClick={() => confirm('Delete this issue?') && run(onDel, 'delete', x.id)}>🗑️ Delete</LoadingButton>}
       </div>
     </div>
   )
